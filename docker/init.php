@@ -9,14 +9,10 @@ _init_config();
 // Bootstrap OpenTHC Service
 $d = dirname(__DIR__);
 require_once("$d/boot.php");
-// require_once("$d/vendor/openthc/common/lib/docker.php");
 
-// Wait for Database
-$dsn = getenv('OPENTHC_DSN_MAIN');
-$dbc_main = new \Edoceo\Radix\DB\SQL($dsn);
-
-$dsn = getenv('OPENTHC_DSN_AUTH');
-$dbc_auth = new \Edoceo\Radix\DB\SQL($dsn);
+// Connect Database
+$dbc_main = new \Edoceo\Radix\DB\SQL(getenv('OPENTHC_DSN_MAIN'));
+$dbc_auth = new \Edoceo\Radix\DB\SQL(getenv('OPENTHC_DSN_AUTH'));
 
 $cfg_domain = [];
 $x = sprintf('%s/etc/domain.yaml', APP_ROOT);
@@ -57,7 +53,13 @@ function _init_config()
 
 	// Redis
 	$cfg['redis'] = [
-		'hostname' => 'rdb',
+		'hostname' => getenv('OPENTHC_REDIS_HOSTNAME'),
+		'origin' => getenv('OPENTHC_REDIS_ORIGIN'),
+	];
+
+	// Statsd
+	$cfg['statsd'] = [
+		'origin' => getenv('OPENTHC_STATSD_ORIGIN'),
 	];
 
 	// OpenTHC Services

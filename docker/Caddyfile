@@ -1,5 +1,5 @@
 #
-# OpenTHC SSO Docker Caddyfile
+# OpenTHC Docker Caddyfile
 #
 
 {
@@ -40,24 +40,59 @@ http:// {
 	import common404
 	file_server
 
-	redir /.well-known/change-password /auth/open?a=password-reset 302
+	# Limit Methods
+	@denied_methods {
+		not method GET HEAD OPTIONS POST
+	}
+	respond @denied_methods 405
 
-	@static_paths {
-		path /css/* /img/* /js/* /output/* /pub/* /vendor/*
+	# Headers
+	header {
+		# content-security-policy base-uri 'self'; default-src 'self'; script-src 'self' 'nonce-rAnd0m123xyz'; style-src 'self' 'unsafe-inline';  form-action 'self'; frame-ancestors 'self';
+		content-security-policy-report-only base-uri 'self'; default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'self';
+		referrer-policy "same-origin"
+		x-content-type-options "nosniff"
+		x-frame-options "deny"
+		x-xss-protection "1; mode=block"
 	}
 
+	# Static Paths
+	@static_paths {
+		path /favicon.ico /css/* /img/* /js/* /output/* /pub/* /vendor/*
+	}
 	handle @static_paths {
 		file_server
 	}
 
+	# Special Case Password Reset
+	handle /.well-known/change-password {
+		header cache-control "no-store, no-cache, must-revalidate, max-age=0"
+		redir * /auth/open?a=password-reset 303
+	}
+
 	# PHP Everything Else
 	handle {
-		try_files {path} {path}/index.html {path}/index.php /main.php
-		php_fastcgi unix//run/php/php8.4-fpm.sock
+		# try_files {path} {path}/index.html {path}/index.php /main.php
+		php_fastcgi unix//run/php/php8.4-fpm.sock {
+			env UNIQUE_ID {http.request.uuid}
+			try_files {path} {path}/index.html {path}/index.php /main.php
+		}
+
 	}
 
+	# Pretty Error Pages
 	handle_errors {
-		respond "{err.status_code} {err.status_text}"
-	}
 
+		root * /var/www/error-pages
+
+		@pretty_page file /{err.status_code}.html
+		handle @pretty_page {
+			rewrite * {file_match.relative}
+			file_server
+		}
+
+		handle {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+	}
 }
